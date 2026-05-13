@@ -1,0 +1,49 @@
+providers:
+  - name: primary
+    fail_rate: 0.25
+    base_latency_ms: 180
+    cost_per_1k_tokens: 0.01
+  - name: backup
+    fail_rate: 0.05
+    base_latency_ms: 260
+    cost_per_1k_tokens: 0.006
+circuit_breaker:
+  failure_threshold: 3
+  reset_timeout_seconds: 2
+  success_threshold: 1
+cache:
+  enabled: true
+  backend: memory
+  ttl_seconds: 300
+  similarity_threshold: 0.92
+  redis_url: "redis://localhost:6379/0"
+load_test:
+  requests: 250
+
+# Chaos scenarios: each can override provider behavior, cache settings, and query mix.
+scenarios:
+  - name: primary_timeout_100
+    description: "Primary provider fails 100%; traffic should move to fallback."
+    cache_enabled: false
+    provider_overrides:
+      primary: 1.0
+      backup: 0.0
+  - name: primary_flaky_50
+    description: "Primary provider fails 50%; circuit should oscillate under load."
+    cache_enabled: false
+    provider_overrides:
+      primary: 0.5
+  - name: cache_stale_candidate
+    description: "Low-threshold cache scenario to surface risky semantic matches."
+    cache_enabled: true
+    cache_similarity_threshold: 0.5
+    queries:
+      - "Summarize the refund policy for 2024."
+      - "Summarize the refund policy for 2026."
+      - "Summarize the refund policy for a student who missed the deadline."
+  - name: all_healthy
+    description: "Baseline scenario with both providers healthy."
+    cache_enabled: false
+    provider_overrides:
+      primary: 0.0
+      backup: 0.0
